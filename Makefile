@@ -3,7 +3,11 @@
 CDC    := uv run cdc
 PY_SRC := src tests
 
-.PHONY: help setup test lint format up down ps clean
+# The replay is split at the schema change: phase 1 runs on schema v1, phase 2 on v2.
+REPLAY_SPLIT := 2017-04-01
+REPLAY_END   := 2017-07-01
+
+.PHONY: help setup test lint format up down ps reset download migrate replay-1 clean
 
 help:  ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -32,6 +36,19 @@ down:  ## Stop the containers (keeps the Postgres volume)
 
 ps:  ## Show container status
 	docker compose ps
+
+reset:  ## Delete everything the demo created: containers, Postgres volume, Delta tables
+	docker compose down -v
+	rm -rf data/lake
+
+download:  ## Download the Olist CSVs into data/raw (checksums verified)
+	$(CDC) download
+
+migrate:  ## Create the source tables (schema v1)
+	$(CDC) migrate --target 1
+
+replay-1:  ## Replay Olist orders from Jan to Mar 2017 into Postgres
+	$(CDC) replay --end $(REPLAY_SPLIT)
 
 clean:  ## Remove caches (keeps downloaded data)
 	rm -rf .pytest_cache .ruff_cache .mypy_cache

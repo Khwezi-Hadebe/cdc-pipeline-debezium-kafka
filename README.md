@@ -6,9 +6,9 @@ the full history of each row (slowly changing dimension Type 2). The last part o
 project shows a schema change in the source database flowing through without breaking
 anything downstream.
 
-> Status: work in progress. This first milestone has the project skeleton, the Docker
-> Compose stack and the tooling. The sections marked "to do" are filled in as the
-> pipeline is built.
+> Status: work in progress. This milestone adds the source side: the Olist download, the
+> source schema and a replay that writes real order lifecycles into Postgres. Debezium,
+> the consumer and the Delta tables come next.
 
 ## Why this matters
 
@@ -18,11 +18,45 @@ To do.
 
 ```mermaid
 flowchart LR
-    PG[(Postgres<br/>source database)] -->|write-ahead log| DBZ[Debezium<br/>Kafka Connect]
+    CSV[Olist CSVs] -->|cdc replay| PG[(Postgres<br/>source database)]
+    PG -->|write-ahead log| DBZ[Debezium<br/>Kafka Connect]
     DBZ --> K[(Kafka topics)]
     K --> C[Python consumer]
     C --> D[(Delta Lake<br/>SCD2 tables)]
 ```
+
+### The data and the replay
+
+I use the public [Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+e-commerce dataset (Brazil, 2016 to 2018), downloaded from a GitHub mirror so no Kaggle
+login is needed, with SHA-256 checksums pinned. Olist ships each order as one row with a
+timestamp per step. A real shop database would have seen those steps as separate writes,
+so `cdc replay` rebuilds that sequence and writes it to Postgres in time order:
+
+| Olist field | Write to the source database |
+| --- | --- |
+| `order_purchase_timestamp` | upsert the customer's address, insert the order with status `created` |
+| `order_approved_at` | update status to `approved` |
+| `order_delivered_carrier_date` | update status to `shipped` |
+| `order_delivered_customer_date` | update status to `delivered` |
+| final `order_status` not explained by the steps (canceled, unavailable, invoiced, processing) | update status one hour after the last known step (Olist does not record when) |
+| `review_answer_timestamp` (only after schema v2) | set `review_score` |
+
+Customers are keyed by `customer_unique_id`, the person. When a repeat buyer orders from a
+new address, the upsert becomes an update, which is exactly the kind of change SCD Type 2
+history is for. Writes that would not change anything are skipped with
+`IS DISTINCT FROM`, so Debezium only sees real changes.
+
+About 1,400 Olist orders have steps logged out of order (for example a carrier pickup
+before the payment approval). I keep the source values but clamp the time of each write
+so an order's status never moves backwards.
+
+### Source schema
+
+`sql/migrations/001_create_tables.sql` creates `customers` and `orders`, both with
+`REPLICA IDENTITY FULL` so updates and deletes carry the full old row.
+`sql/migrations/002_add_review_score.sql` is the schema change for later: a nullable
+`review_score` column on `orders`.
 
 ## Tech stack
 
@@ -39,19 +73,23 @@ flowchart LR
 You need Docker Desktop and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-make setup   # Python 3.12 virtual environment and a .env copied from .env.example
-make test    # unit tests
-make up      # Postgres, Kafka and Debezium Connect in Docker
-make down    # stop them
+make setup     # Python 3.12 virtual environment and a .env copied from .env.example
+make test      # unit tests
+make up        # Postgres, Kafka and Debezium Connect in Docker
+make download  # Olist CSVs into data/raw (about 60 MB, checksums verified)
+make migrate   # create the source tables (schema v1)
+make replay-1  # replay January to March 2017: about 25,000 writes, 30 seconds
+make reset     # delete the containers, the Postgres volume and the Delta tables
 ```
 
-### Services
+### Databases and services
 
-| Service | Where | What it is for |
+| Name | Where | What it is for |
 | --- | --- | --- |
-| `postgres` | `localhost:5433`, database `shop`, user `shop` | The source database Debezium reads from |
-| `kafka` | `localhost:9092` | Change event topics |
-| `connect` | `http://localhost:8083` | Kafka Connect REST API running the Debezium connector |
+| `postgres` container | `localhost:5433`, database `shop`, user `shop` | The source database Debezium reads from |
+| `kafka` container | `localhost:9092` | Change event topics |
+| `connect` container | `http://localhost:8083` | Kafka Connect REST API running the Debezium connector |
+| `cdc_pipeline_debezium_kafka_test` | your local Postgres on 5432 | Throwaway database for `tests/test_postgres.py` (skipped if missing; create it with `createdb cdc_pipeline_debezium_kafka_test`) |
 
 ## Results
 
