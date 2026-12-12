@@ -1,0 +1,335 @@
+{
+ "key": {
+  "schema": {
+   "type": "struct",
+   "fields": [
+    {
+     "type": "string",
+     "optional": false,
+     "field": "order_id"
+    }
+   ],
+   "optional": false,
+   "name": "shop.public.orders.Key"
+  },
+  "payload": {
+   "order_id": "81e5043198a44ddeb226002ff55d8ad4"
+  }
+ },
+ "value": {
+  "schema": {
+   "type": "struct",
+   "fields": [
+    {
+     "type": "struct",
+     "fields": [
+      {
+       "type": "string",
+       "optional": false,
+       "field": "order_id"
+      },
+      {
+       "type": "string",
+       "optional": false,
+       "field": "customer_unique_id"
+      },
+      {
+       "type": "string",
+       "optional": false,
+       "field": "status"
+      },
+      {
+       "type": "int64",
+       "optional": false,
+       "name": "io.debezium.time.MicroTimestamp",
+       "version": 1,
+       "field": "purchased_at"
+      },
+      {
+       "type": "int64",
+       "optional": true,
+       "name": "io.debezium.time.MicroTimestamp",
+       "version": 1,
+       "field": "approved_at"
+      },
+      {
+       "type": "int64",
+       "optional": true,
+       "name": "io.debezium.time.MicroTimestamp",
+       "version": 1,
+       "field": "shipped_at"
+      },
+      {
+       "type": "int64",
+       "optional": true,
+       "name": "io.debezium.time.MicroTimestamp",
+       "version": 1,
+       "field": "delivered_at"
+      },
+      {
+       "type": "int64",
+       "optional": true,
+       "name": "io.debezium.time.MicroTimestamp",
+       "version": 1,
+       "field": "estimated_delivery_at"
+      },
+      {
+       "type": "int64",
+       "optional": false,
+       "name": "io.debezium.time.MicroTimestamp",
+       "version": 1,
+       "field": "updated_at"
+      }
+     ],
+     "optional": true,
+     "name": "shop.public.orders.Value",
+     "field": "before"
+    },
+    {
+     "type": "struct",
+     "fields": [
+      {
+       "type": "string",
+       "optional": false,
+       "field": "order_id"
+      },
+      {
+       "type": "string",
+       "optional": false,
+       "field": "customer_unique_id"
+      },
+      {
+       "type": "string",
+       "optional": false,
+       "field": "status"
+      },
+      {
+       "type": "int64",
+       "optional": false,
+       "name": "io.debezium.time.MicroTimestamp",
+       "version": 1,
+       "field": "purchased_at"
+      },
+      {
+       "type": "int64",
+       "optional": true,
+       "name": "io.debezium.time.MicroTimestamp",
+       "version": 1,
+       "field": "approved_at"
+      },
+      {
+       "type": "int64",
+       "optional": true,
+       "name": "io.debezium.time.MicroTimestamp",
+       "version": 1,
+       "field": "shipped_at"
+      },
+      {
+       "type": "int64",
+       "optional": true,
+       "name": "io.debezium.time.MicroTimestamp",
+       "version": 1,
+       "field": "delivered_at"
+      },
+      {
+       "type": "int64",
+       "optional": true,
+       "name": "io.debezium.time.MicroTimestamp",
+       "version": 1,
+       "field": "estimated_delivery_at"
+      },
+      {
+       "type": "int64",
+       "optional": false,
+       "name": "io.debezium.time.MicroTimestamp",
+       "version": 1,
+       "field": "updated_at"
+      }
+     ],
+     "optional": true,
+     "name": "shop.public.orders.Value",
+     "field": "after"
+    },
+    {
+     "type": "struct",
+     "fields": [
+      {
+       "type": "string",
+       "optional": false,
+       "field": "version"
+      },
+      {
+       "type": "string",
+       "optional": false,
+       "field": "connector"
+      },
+      {
+       "type": "string",
+       "optional": false,
+       "field": "name"
+      },
+      {
+       "type": "int64",
+       "optional": false,
+       "field": "ts_ms"
+      },
+      {
+       "type": "string",
+       "optional": true,
+       "name": "io.debezium.data.Enum",
+       "version": 1,
+       "parameters": {
+        "allowed": "true,first,first_in_data_collection,last_in_data_collection,last,false,incremental"
+       },
+       "default": "false",
+       "field": "snapshot"
+      },
+      {
+       "type": "string",
+       "optional": false,
+       "field": "db"
+      },
+      {
+       "type": "string",
+       "optional": true,
+       "field": "sequence"
+      },
+      {
+       "type": "int64",
+       "optional": true,
+       "field": "ts_us"
+      },
+      {
+       "type": "int64",
+       "optional": true,
+       "field": "ts_ns"
+      },
+      {
+       "type": "string",
+       "optional": false,
+       "field": "schema"
+      },
+      {
+       "type": "string",
+       "optional": false,
+       "field": "table"
+      },
+      {
+       "type": "int64",
+       "optional": true,
+       "field": "txId"
+      },
+      {
+       "type": "int64",
+       "optional": true,
+       "field": "lsn"
+      },
+      {
+       "type": "int64",
+       "optional": true,
+       "field": "xmin"
+      },
+      {
+       "type": "string",
+       "optional": true,
+       "field": "origin"
+      },
+      {
+       "type": "int64",
+       "optional": true,
+       "field": "origin_lsn"
+      }
+     ],
+     "optional": false,
+     "name": "io.debezium.connector.postgresql.Source",
+     "version": 1,
+     "field": "source"
+    },
+    {
+     "type": "struct",
+     "fields": [
+      {
+       "type": "string",
+       "optional": false,
+       "field": "id"
+      },
+      {
+       "type": "int64",
+       "optional": false,
+       "field": "total_order"
+      },
+      {
+       "type": "int64",
+       "optional": false,
+       "field": "data_collection_order"
+      }
+     ],
+     "optional": true,
+     "name": "event.block",
+     "version": 1,
+     "field": "transaction"
+    },
+    {
+     "type": "string",
+     "optional": false,
+     "field": "op"
+    },
+    {
+     "type": "int64",
+     "optional": true,
+     "field": "ts_ms"
+    },
+    {
+     "type": "int64",
+     "optional": true,
+     "field": "ts_us"
+    },
+    {
+     "type": "int64",
+     "optional": true,
+     "field": "ts_ns"
+    }
+   ],
+   "optional": false,
+   "name": "shop.public.orders.Envelope",
+   "version": 2
+  },
+  "payload": {
+   "before": null,
+   "after": {
+    "order_id": "81e5043198a44ddeb226002ff55d8ad4",
+    "customer_unique_id": "853ba75a0b423722ccf270eea3b4cfe4",
+    "status": "delivered",
+    "purchased_at": 1483922238000000,
+    "approved_at": 1483922709000000,
+    "shipped_at": 1483953053000000,
+    "delivered_at": 1487929358000000,
+    "estimated_delivery_at": 1487894400000000,
+    "updated_at": 1487929358000000
+   },
+   "source": {
+    "version": "3.7.1.Final",
+    "connector": "postgresql",
+    "name": "shop",
+    "ts_ms": 1797060200029,
+    "snapshot": "true",
+    "db": "shop",
+    "sequence": "[null,\"36667928\"]",
+    "ts_us": 1797060200029058,
+    "ts_ns": 1797060200029058000,
+    "schema": "public",
+    "table": "orders",
+    "txId": 799,
+    "lsn": 36667928,
+    "xmin": null,
+    "origin": null,
+    "origin_lsn": null
+   },
+   "transaction": null,
+   "op": "r",
+   "ts_ms": 1797060201054,
+   "ts_us": 1797060201054147,
+   "ts_ns": 1797060201054147266
+  }
+ }
+}

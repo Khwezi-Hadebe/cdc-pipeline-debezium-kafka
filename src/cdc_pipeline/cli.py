@@ -6,6 +6,9 @@ import argparse
 from collections.abc import Callable, Sequence
 from datetime import datetime
 
+from cdc_pipeline import connect
+from cdc_pipeline.cdc import consumer
+from cdc_pipeline.cdc.delta_sink import DeltaSink
 from cdc_pipeline.config import PROJECT_ROOT, Settings, load_settings
 from cdc_pipeline.source import datasets, olist, postgres
 from cdc_pipeline.source.download import download_all
@@ -58,6 +61,23 @@ def _replay(args: argparse.Namespace, settings: Settings) -> None:
     print(f"  {stats.written:,} rows written, {stats.unchanged:,} skipped (no real change)")
 
 
+def _register_connector(_: argparse.Namespace, settings: Settings) -> None:
+    connect.register_connector(settings)
+    print(f"Connector {connect.CONNECTOR_NAME} is running at {settings.connect_url}")
+
+
+def _consume(args: argparse.Namespace, settings: Settings) -> None:
+    sink = DeltaSink(settings.lake_dir)
+    print(f"Consuming {consumer.TOPIC_PATTERN} into {settings.lake_dir}")
+    stats = consumer.run(settings, sink, args.batch_size, args.idle_timeout)
+    print(
+        f"Done: {sum(stats.events.values()):,} events in {stats.batches} batches, "
+        f"{stats.versions:,} versions written, {stats.skipped:,} skipped as already applied"
+    )
+    for name, count in sorted(stats.events.items()):
+        print(f"  {name:12} {count:,}")
+
+
 def _date(value: str) -> datetime:
     return datetime.strptime(value, "%Y-%m-%d")
 
@@ -81,6 +101,16 @@ def build_parser() -> argparse.ArgumentParser:
     replay.add_argument("--start", type=_date, default=REPLAY_ORIGIN, help="YYYY-MM-DD")
     replay.add_argument("--end", type=_date, required=True, help="YYYY-MM-DD (exclusive)")
     replay.set_defaults(handler=_replay)
+
+    register = commands.add_parser("register-connector", help="start the Debezium connector")
+    register.set_defaults(handler=_register_connector)
+
+    consume = commands.add_parser("consume", help="stream Kafka changes into Delta SCD2 tables")
+    consume.add_argument("--batch-size", type=int, default=5000, help="messages per batch")
+    consume.add_argument(
+        "--idle-timeout", type=float, help="stop after this many seconds without messages"
+    )
+    consume.set_defaults(handler=_consume)
     return parser
 
 

@@ -7,10 +7,11 @@ PY_SRC := src tests
 REPLAY_SPLIT := 2017-04-01
 REPLAY_END   := 2017-07-01
 
-.PHONY: help setup test lint format up down ps reset download migrate replay-1 clean
+.PHONY: help setup test lint format up down ps reset download migrate replay-1 connector \
+        consume stream clean
 
 help:  ## Show this help
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
 
 setup:  ## Install Python 3.12 dependencies with uv and create .env
 	uv sync --python 3.12
@@ -49,6 +50,15 @@ migrate:  ## Create the source tables (schema v1)
 
 replay-1:  ## Replay Olist orders from Jan to Mar 2017 into Postgres
 	$(CDC) replay --end $(REPLAY_SPLIT)
+
+connector:  ## Register the Debezium Postgres connector with Kafka Connect
+	$(CDC) register-connector
+
+consume:  ## Write Kafka changes to the Delta SCD2 tables; stops after 30 s without messages
+	$(CDC) consume --idle-timeout 30
+
+stream:  ## Same as consume, but keeps running until Ctrl-C
+	$(CDC) consume
 
 clean:  ## Remove caches (keeps downloaded data)
 	rm -rf .pytest_cache .ruff_cache .mypy_cache

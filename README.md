@@ -6,9 +6,8 @@ the full history of each row (slowly changing dimension Type 2). The last part o
 project shows a schema change in the source database flowing through without breaking
 anything downstream.
 
-> Status: work in progress. This milestone adds the source side: the Olist download, the
-> source schema and a replay that writes real order lifecycles into Postgres. Debezium,
-> the consumer and the Delta tables come next.
+> Status: work in progress. The source side, Debezium and the SCD2 consumer work end to
+> end. Downstream queries and the scripted schema change demo come next.
 
 ## Why this matters
 
@@ -58,6 +57,51 @@ so an order's status never moves backwards.
 `sql/migrations/002_add_review_score.sql` is the schema change for later: a nullable
 `review_score` column on `orders`.
 
+### Capture: Debezium
+
+`connect/shop-postgres.json` configures the Debezium Postgres connector: the `pgoutput`
+plugin (built into Postgres, no extension needed), a filtered publication on the two
+tables, and the JSON converter with schemas switched on. One topic per table:
+`shop.public.customers` and `shop.public.orders`, keyed by primary key, so every change to
+one row lands on the same partition in order. Credentials are `${...}` placeholders filled
+in from `.env` when `cdc register-connector` calls the Connect REST API.
+
+### History: the SCD Type 2 consumer
+
+`cdc consume` reads both topics in batches of up to 5,000 messages and keeps one Delta
+table per source table (`data/lake/orders_history`, `data/lake/customers_history`). Every
+source column is kept, plus:
+
+| Column | Meaning |
+| --- | --- |
+| `valid_from` | when this version became true: the row's `updated_at`, or the commit time for a delete |
+| `valid_to` | when the next version replaced it (NULL for the current one) |
+| `is_current` | exactly one version per key is current |
+| `is_deleted` | the row was deleted in the source; this is its final version |
+| `cdc_op` | Debezium operation: `r` snapshot, `c` insert, `u` update, `d` delete |
+| `cdc_lsn` | Postgres log sequence number of the change |
+| `cdc_committed_at` | when the source transaction committed |
+
+A few decisions worth explaining:
+
+- **One merge per batch.** Each batch becomes a single Delta `MERGE` that ends the old
+  current versions and inserts the new ones in one commit (the classic "staged union"
+  trick: close rows carry the key in `_merge_key`, new versions carry NULL). A reader never
+  sees a key with two current versions or none.
+- **Business time, not arrival time.** `valid_from` comes from the row's `updated_at`, so
+  history reflects when things happened in the shop, even if events arrive late.
+- **Safe to replay.** Offsets are committed to Kafka only after the Delta commit. If the
+  consumer dies in between, Kafka redelivers the batch and the sink drops every event
+  whose LSN is not newer than the key's current version. I hit this for real while
+  building: a crash after the first batch, and the restart carried on without duplicates.
+- **Types come from Debezium's schema.** Timestamps arrive as microseconds since the
+  epoch with a semantic type name (`io.debezium.time.MicroTimestamp`); the consumer maps
+  these to proper Arrow types instead of guessing. Unknown types stop the consumer with a
+  clear error rather than being stored as strings.
+- **Schema changes.** A new source column is added to the Delta table by the merge itself
+  (`merge_schema=True`), and earlier versions read it as NULL. A column that changes type
+  stops the consumer before anything is committed, because that needs a planned migration.
+
 ## Tech stack
 
 | Layer | Tool |
@@ -78,7 +122,9 @@ make test      # unit tests
 make up        # Postgres, Kafka and Debezium Connect in Docker
 make download  # Olist CSVs into data/raw (about 60 MB, checksums verified)
 make migrate   # create the source tables (schema v1)
+make connector # register the Debezium connector (snapshots whatever is already there)
 make replay-1  # replay January to March 2017: about 25,000 writes, 30 seconds
+make consume   # write the changes to data/lake as SCD2 Delta tables, stop when idle
 make reset     # delete the containers, the Postgres volume and the Delta tables
 ```
 
