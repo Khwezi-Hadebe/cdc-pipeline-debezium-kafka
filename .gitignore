@@ -1,0 +1,20 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# Local settings (copy .env.example to .env)
+.env
+
+# Downloaded Olist CSVs (about 60 MB) and the local Delta Lake: rebuilt with `make demo`
+data/*
+!data/.gitkeep
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

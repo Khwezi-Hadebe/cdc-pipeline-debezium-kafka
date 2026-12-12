@@ -1,0 +1,53 @@
+[project]
+name = "cdc-pipeline"
+version = "1.0.0"
+description = "Postgres -> Debezium -> Kafka -> Delta Lake change data capture with SCD Type 2 history"
+readme = "README.md"
+authors = [{ name = "Ziyanda Hadebe" }]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "confluent-kafka==2.16.2",
+    "deltalake==1.7.0",
+    "duckdb==2.0.1",
+    "httpx==0.29.0",
+    "psycopg[binary]==3.3.10",
+    "pyarrow==26.0.1",
+    "python-dotenv==1.2.4",
+]
+
+[project.scripts]
+cdc = "cdc_pipeline.cli:main"
+
+[dependency-groups]
+dev = [
+    "matplotlib==3.11.2",
+    "mypy==2.4.1",
+    "pytest==9.2.0",
+    "ruff==0.17.7",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["integration: needs the Docker Compose stack running (make up)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "N", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["confluent_kafka.*", "deltalake.*", "pyarrow.*", "duckdb.*"]
+ignore_missing_imports = true
