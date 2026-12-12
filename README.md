@@ -6,8 +6,8 @@ the full history of each row (slowly changing dimension Type 2). The last part o
 project shows a schema change in the source database flowing through without breaking
 anything downstream.
 
-> Status: work in progress. The source side, Debezium and the SCD2 consumer work end to
-> end. Downstream queries and the scripted schema change demo come next.
+> Status: work in progress. The pipeline, the downstream queries and the scripted schema
+> change demo all work end to end (`make demo`). Results and final write-up come next.
 
 ## Why this matters
 
@@ -102,6 +102,46 @@ A few decisions worth explaining:
   (`merge_schema=True`), and earlier versions read it as NULL. A column that changes type
   stops the consumer before anything is committed, because that needs a planned migration.
 
+### Downstream: SQL over the history
+
+The SQL in `sql/downstream/` reads the Delta tables through DuckDB (`cdc query <name>`):
+
+| Query | Question |
+| --- | --- |
+| `current_status` | How many orders are in each status now? |
+| `status_as_of` | How many were in each status at a given moment? (point in time) |
+| `status_durations` | How long do orders spend in each status? (gaps and islands over versions) |
+| `customer_moves` | How many repeat buyers changed address between orders? |
+| `reviews_by_status_at_review` | What state was the order in when the customer reviewed it? (schema v2) |
+| `reviews_by_punctuality` | How do on-time and late deliveries score? (schema v2) |
+
+`cdc history orders <order_id>` prints one row's versions, showing only the columns that
+changed, which reads like a changelog.
+
+### The schema change
+
+Halfway through the replay (1 April 2017) the shop "deploys" migration 002, which adds a
+nullable `review_score` column to `orders`, and from then on the replay writes review
+scores. Nothing else is told about it:
+
+1. Debezium notices the new column from the next change on `orders` and includes it in
+   the event schema.
+2. The consumer's merge adds `review_score` to the Delta table in the same commit as the
+   first versions that carry it. Older versions read it as NULL.
+3. The four existing downstream queries name their columns explicitly, so their output
+   does not change. The two new review queries declare that they need
+   `orders_history.review_score` and are skipped until it exists.
+
+`cdc check` proves this with three kinds of check:
+
+- **SCD2 invariants**: exactly one current version per key, and each version's `valid_to`
+  equals the next version's `valid_from` (no gaps or overlaps).
+- **Query contracts**: each query runs and returns exactly its declared columns.
+- **Baseline**: before the change, `cdc baseline` saves the status counts as of 1 April.
+  After the change and three more months of data, the same point-in-time query must
+  return exactly the same answer, which shows the history that already existed was not
+  rewritten.
+
 ## Tech stack
 
 | Layer | Tool |
@@ -114,19 +154,36 @@ A few decisions worth explaining:
 
 ## Running it locally
 
-You need Docker Desktop and [uv](https://docs.astral.sh/uv/).
+You need Docker Desktop (about 3 GB of free memory for the three containers) and
+[uv](https://docs.astral.sh/uv/).
 
 ```bash
-make setup     # Python 3.12 virtual environment and a .env copied from .env.example
-make test      # unit tests
-make up        # Postgres, Kafka and Debezium Connect in Docker
-make download  # Olist CSVs into data/raw (about 60 MB, checksums verified)
-make migrate   # create the source tables (schema v1)
-make connector # register the Debezium connector (snapshots whatever is already there)
-make replay-1  # replay January to March 2017: about 25,000 writes, 30 seconds
-make consume   # write the changes to data/lake as SCD2 Delta tables, stop when idle
-make reset     # delete the containers, the Postgres volume and the Delta tables
+make setup   # Python 3.12 virtual environment and a .env copied from .env.example
+make test    # unit tests (no Docker needed)
+make demo    # the whole story from scratch, about 10 minutes
 ```
+
+`make demo` runs these steps, which you can also run one at a time:
+
+```bash
+make up             # Postgres, Kafka and Debezium Connect in Docker, wait until healthy
+make download       # Olist CSVs into data/raw (about 60 MB, checksums verified)
+make migrate        # create the source tables (schema v1)
+make connector      # register the Debezium connector
+make replay-1       # replay January to March 2017: about 25,000 writes
+make consume        # write the changes to data/lake as SCD2 Delta tables, stop when idle
+make check          # SCD2 invariants and query contracts
+make baseline       # save the status counts as of 1 April 2017
+make schema-change  # migration 002: add orders.review_score
+make replay-2       # replay April to June 2017, now with review scores: about 55,000 writes
+make consume
+make check-baseline # all checks again, plus the baseline comparison
+```
+
+To watch changes arrive live instead, run `make stream` in a second terminal before a
+replay. Then try `uv run cdc query`, `uv run cdc query status_durations` or
+`uv run cdc history orders <order_id>`. `make reset` deletes the containers, the Postgres
+volume and the Delta tables.
 
 ### Databases and services
 

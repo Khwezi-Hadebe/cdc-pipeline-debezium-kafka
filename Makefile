@@ -8,7 +8,7 @@ REPLAY_SPLIT := 2017-04-01
 REPLAY_END   := 2017-07-01
 
 .PHONY: help setup test lint format up down ps reset download migrate replay-1 connector \
-        consume stream clean
+        consume stream check baseline schema-change replay-2 check-baseline demo clean
 
 help:  ## Show this help
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -59,6 +59,26 @@ consume:  ## Write Kafka changes to the Delta SCD2 tables; stops after 30 s with
 
 stream:  ## Same as consume, but keeps running until Ctrl-C
 	$(CDC) consume
+
+check:  ## Check SCD2 invariants and that every downstream query keeps its columns
+	$(CDC) check
+
+baseline:  ## Save the status counts as of the schema change date, to compare later
+	$(CDC) baseline
+
+schema-change:  ## Apply migration 002: add orders.review_score in the source database
+	$(CDC) migrate
+
+replay-2:  ## Replay Apr to Jun 2017, now with review scores (needs schema-change first)
+	$(CDC) replay --start $(REPLAY_SPLIT) --end $(REPLAY_END)
+
+check-baseline:  ## check, plus: history before the schema change is unchanged
+	$(CDC) check --baseline docs/results/baseline_before_schema_change.json
+
+demo:  ## The whole story from scratch: phase 1, schema change, phase 2, checks (about 10 min)
+	$(MAKE) up download migrate connector replay-1 consume check baseline
+	$(MAKE) schema-change replay-2
+	$(MAKE) consume check-baseline
 
 clean:  ## Remove caches (keeps downloaded data)
 	rm -rf .pytest_cache .ruff_cache .mypy_cache

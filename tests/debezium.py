@@ -70,6 +70,40 @@ def message(
     return json.dumps(key).encode(), json.dumps(value).encode()
 
 
+FULL_ORDER_COLUMNS: list[tuple[str, str, str | None, bool]] = [
+    ("order_id", "string", None, False),
+    ("customer_unique_id", "string", None, False),
+    ("status", "string", None, False),
+    ("purchased_at", "int64", MICRO_TS, False),
+    ("approved_at", "int64", MICRO_TS, True),
+    ("shipped_at", "int64", MICRO_TS, True),
+    ("delivered_at", "int64", MICRO_TS, True),
+    ("estimated_delivery_at", "int64", MICRO_TS, True),
+    ("updated_at", "int64", MICRO_TS, False),
+]
+CUSTOMER_COLUMNS: list[tuple[str, str, str | None, bool]] = [
+    ("customer_unique_id", "string", None, False),
+    ("zip_code_prefix", "string", None, False),
+    ("city", "string", None, False),
+    ("state", "string", None, False),
+    ("updated_at", "int64", MICRO_TS, False),
+]
+
+
+def event(
+    table: str,
+    op: str,
+    row: dict[str, Any],
+    lsn: int,
+    columns: list[tuple[str, str, str | None, bool]],
+) -> ChangeEvent:
+    """A parsed event for any table; columns missing from `row` are NULL."""
+    full_row = {name: row.get(name) for name, *_ in columns}
+    parsed = parse_event(*message(op, full_row, lsn, columns, table=table))
+    assert parsed is not None
+    return parsed
+
+
 def order_event(
     op: str,
     order_id: str,

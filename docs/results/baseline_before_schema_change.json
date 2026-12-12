@@ -1,0 +1,37 @@
+{
+  "as_of": "2017-04-01T00:00:00",
+  "rows": [
+    {
+      "status": "delivered",
+      "orders": 4016
+    },
+    {
+      "status": "shipped",
+      "orders": 830
+    },
+    {
+      "status": "approved",
+      "orders": 158
+    },
+    {
+      "status": "unavailable",
+      "orders": 87
+    },
+    {
+      "status": "processing",
+      "orders": 63
+    },
+    {
+      "status": "canceled",
+      "orders": 53
+    },
+    {
+      "status": "created",
+      "orders": 29
+    },
+    {
+      "status": "invoiced",
+      "orders": 26
+    }
+  ]
+}
