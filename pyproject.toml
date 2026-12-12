@@ -33,7 +33,6 @@ build-backend = "uv_build"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-markers = ["integration: needs the Docker Compose stack running (make up)"]
 
 [tool.ruff]
 line-length = 100

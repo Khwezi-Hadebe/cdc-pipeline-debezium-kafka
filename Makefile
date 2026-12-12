@@ -1,14 +1,14 @@
 # CDC pipeline: common commands. Run `make help` for the list.
 
 CDC    := uv run cdc
-PY_SRC := src tests
+PY_SRC := src tests scripts
 
 # The replay is split at the schema change: phase 1 runs on schema v1, phase 2 on v2.
 REPLAY_SPLIT := 2017-04-01
 REPLAY_END   := 2017-07-01
 
 .PHONY: help setup test lint format up down ps reset download migrate replay-1 connector \
-        consume stream check baseline schema-change replay-2 check-baseline demo clean
+        consume stream check baseline schema-change replay-2 check-baseline demo report clean
 
 help:  ## Show this help
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -17,8 +17,8 @@ setup:  ## Install Python 3.12 dependencies with uv and create .env
 	uv sync --python 3.12
 	@test -f .env || cp .env.example .env
 
-test:  ## Run the unit tests (no Docker needed)
-	uv run pytest -m "not integration"
+test:  ## Run the tests (no Docker needed)
+	uv run pytest
 
 lint:  ## Check lint rules, formatting and types
 	uv run ruff check $(PY_SRC)
@@ -79,6 +79,9 @@ demo:  ## The whole story from scratch: phase 1, schema change, phase 2, checks 
 	$(MAKE) up download migrate connector replay-1 consume check baseline
 	$(MAKE) schema-change replay-2
 	$(MAKE) consume check-baseline
+
+report:  ## Write docs/results/query_results.md and the README charts from the Delta history
+	uv run python scripts/report.py
 
 clean:  ## Remove caches (keeps downloaded data)
 	rm -rf .pytest_cache .ruff_cache .mypy_cache
